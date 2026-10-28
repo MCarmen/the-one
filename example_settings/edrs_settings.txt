@@ -9,24 +9,48 @@
 # nodeLocation is in world coordinates: x = (longitude + 180) * 100,
 # y = (90 - latitude) * 100
 #
-# The GEO satellites have no network interfaces yet (no links).
-#
 
 Scenario.name = provaSimuladorEDRS
-Scenario.nrofHostGroups = 4
+Scenario.nrofHostGroups = 5
 
+## Optical (laser) link between the LEO satellites with an EDRS terminal and
+## the GEO satellites. It needs line of sight (the Earth must not be in
+## between). The minimum altitude difference avoids LEO-LEO and GEO-GEO links.
+edrsInterface.type = InterOrbitInterface
+# 1800 Mbps = 225 MB/s (transmitSpeed is in bytes per second)
+edrsInterface.transmitSpeed = 225M
+# km
+edrsInterface.transmitRange = 45000
+# km
+edrsInterface.minAltitudeDifference = 10000
+
+## LEO satellites. ExternalMovement gives the trace IDs to the nodes in the
+## order of the trace file: 1A 1C 2A 2B 2C 3A 3B 5P 6
+# Sentinel-1 and Sentinel-2 (1A 1C 2A 2B 2C): with EDRS laser terminal
+Group2.nrofHosts = 5
+Group2.nrofInterfaces = 3
+Group2.interface3 = edrsInterface
+
+# Other Sentinel satellites (3A 3B 5P 6): as in default_settings.txt
+Group3.groupID = sentinel
+Group3.nrofHosts = 4
+Group3.altitude = 800
+Group3.nrofInterfaces = 2
+Group3.interface2 = islInterface
+
+## GEO satellites
 # EDRS-A: 9 deg E, 0 deg latitude, 35786 km
-Group3.groupID = EDRS-A
-Group3.nrofHosts = 1
-Group3.movementModel = StationaryMovement
-Group3.nodeLocation = 18900, 9000
-Group3.altitude = 35786
-Group3.nrofInterfaces = 0
-
-# EDRS-C: 31 deg E, 0 deg latitude, 35786 km
-Group4.groupID = EDRS-C
+Group4.groupID = EDRS-A
 Group4.nrofHosts = 1
 Group4.movementModel = StationaryMovement
-Group4.nodeLocation = 21100, 9000
+Group4.nodeLocation = 18900, 9000
 Group4.altitude = 35786
-Group4.nrofInterfaces = 0
+Group4.interface1 = edrsInterface
+
+# EDRS-C: 31 deg E, 0 deg latitude, 35786 km
+Group5.groupID = EDRS-C
+Group5.nrofHosts = 1
+Group5.movementModel = StationaryMovement
+Group5.nodeLocation = 21100, 9000
+Group5.altitude = 35786
+Group5.interface1 = edrsInterface
