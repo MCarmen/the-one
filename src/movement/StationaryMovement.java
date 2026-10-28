@@ -14,6 +14,9 @@ import core.Settings;
 public class StationaryMovement extends MovementModel {
 	/** Per node group setting for setting the location ({@value}) */
 	public static final String LOCATION_S = "nodeLocation";
+	/** Per node group setting for the altitude (km) of the nodes
+	 * ({@value}). Default is 0 (ground nodes). */
+	public static final String ALTITUDE_S = "altitude";
 	private Coord loc; /** The location of the nodes */
 
 	/**
@@ -25,7 +28,8 @@ public class StationaryMovement extends MovementModel {
 		int coords[];
 
 		coords = s.getCsvInts(LOCATION_S, 2);
-		this.loc = new Coord(coords[0],coords[1]);
+		this.loc = new Coord(coords[0],coords[1],
+				s.getDouble(ALTITUDE_S, 0));
 	}
 
 	/**

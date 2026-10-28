@@ -1,0 +1,32 @@
+#
+# EDRS geostationary relay satellites, on top of default_settings.txt
+# Run: one.bat example_settings/edrs_settings.txt
+#      (or one.bat -b 1 example_settings/edrs_settings.txt)
+# Without this file the scenario is the same as before.
+#
+# Each GEO satellite is a group of one node with StationaryMovement: fixed
+# over the same point of the Earth (sub-satellite point) at GEO altitude.
+# nodeLocation is in world coordinates: x = (longitude + 180) * 100,
+# y = (90 - latitude) * 100
+#
+# The GEO satellites have no network interfaces yet (no links).
+#
+
+Scenario.name = provaSimuladorEDRS
+Scenario.nrofHostGroups = 4
+
+# EDRS-A: 9 deg E, 0 deg latitude, 35786 km
+Group3.groupID = EDRS-A
+Group3.nrofHosts = 1
+Group3.movementModel = StationaryMovement
+Group3.nodeLocation = 18900, 9000
+Group3.altitude = 35786
+Group3.nrofInterfaces = 0
+
+# EDRS-C: 31 deg E, 0 deg latitude, 35786 km
+Group4.groupID = EDRS-C
+Group4.nrofHosts = 1
+Group4.movementModel = StationaryMovement
+Group4.nodeLocation = 21100, 9000
+Group4.altitude = 35786
+Group4.nrofInterfaces = 0
