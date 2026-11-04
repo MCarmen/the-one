@@ -34,9 +34,17 @@ public abstract class ActiveRouter extends MessageRouter {
 	 * final recipient is done or a final recipient rejects it because it
 	 * already has it. Default=false. */
 	public static final String DELETE_DELIVERED_S = "deleteDelivered";
+	/** Reject messages when the buffer is full -setting id ({@value}). Boolean
+	 * valued. If set to true, no message is removed from the buffer to make
+	 * room: a new message that does not fit is lost (it is created and dropped
+	 * at once, so that reports count it) and a received one is rejected.
+	 * If false, the oldest messages are dropped. Default=false. */
+	public static final String REJECT_WHEN_FULL_S = "rejectWhenFull";
 	/** should messages that final recipient marks as delivered be deleted
 	 * from message buffer */
 	protected boolean deleteDelivered;
+	/** should messages be rejected when the buffer is full */
+	protected boolean rejectWhenFull;
 
 	/** prefix of all response message IDs */
 	public static final String RESPONSE_PREFIX = "R_";
@@ -61,6 +69,7 @@ public abstract class ActiveRouter extends MessageRouter {
 		this.policy = new MessageTransferAcceptPolicy(s);
 
 		this.deleteDelivered = s.getBoolean(DELETE_DELIVERED_S, false);
+		this.rejectWhenFull = s.getBoolean(REJECT_WHEN_FULL_S, false);
 
 		if (s.contains(EnergyModel.INIT_ENERGY_S)) {
 			this.energy = new EnergyModel(s);
@@ -76,6 +85,7 @@ public abstract class ActiveRouter extends MessageRouter {
 	protected ActiveRouter(ActiveRouter r) {
 		super(r);
 		this.deleteDelivered = r.deleteDelivered;
+		this.rejectWhenFull = r.rejectWhenFull;
 		this.policy = r.policy;
 		this.energy = (r.energy != null ? r.energy.replicate() : null);
 	}
@@ -123,6 +133,11 @@ public abstract class ActiveRouter extends MessageRouter {
 
 	@Override
 	public boolean createNewMessage(Message m) {
+		if (this.rejectWhenFull && !makeRoomForMessage(m.getSize())) {
+			super.createNewMessage(m);
+			this.deleteMessage(m.getId(), true);
+			return false;
+		}
 		makeRoomForNewMessage(m.getSize());
 		return super.createNewMessage(m);
 	}
@@ -276,6 +291,10 @@ public abstract class ActiveRouter extends MessageRouter {
 		}
 
 		long freeBuffer = this.getFreeBufferSize();
+		if (this.rejectWhenFull) {
+			return freeBuffer >= size;
+		}
+
 		/* delete messages from the buffer until there's enough space */
 		while (freeBuffer < size) {
 			Message m = getNextMessageToRemove(true); // don't remove msgs being sent
