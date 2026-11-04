@@ -35,6 +35,12 @@ public abstract class MessageRouter {
 	 */
 	public static final String MSG_TTL_S = "msgTtl";
 	/**
+	 * Anycast groups -setting id ({@value}). Comma separated group IDs. A
+	 * message addressed to a host of one of these groups can be delivered to
+	 * any host of that group. Default = no anycast groups.
+	 */
+	public static final String ANYCAST_GROUPS_S = "anycastIdentifiers";
+	/**
 	 * Message/fragment sending queue type -setting id ({@value}).
 	 * This setting affects the order the messages and fragments are sent if the
 	 * routing protocol doesn't define any particular order (e.g, if more than
@@ -97,6 +103,8 @@ public abstract class MessageRouter {
 	private DTNHost host;
 	/** size of the buffer */
 	private long bufferSize;
+	/** IDs of the anycast groups */
+	private String[] anycastGroups;
 	/** TTL for all messages */
 	protected int msgTtl;
 	/** Queue mode for sending messages */
@@ -114,7 +122,12 @@ public abstract class MessageRouter {
 	public MessageRouter(Settings s) {
 		this.bufferSize = Integer.MAX_VALUE; // defaults to rather large buffer
 		this.msgTtl = Message.INFINITE_TTL;
+		this.anycastGroups = new String[0];
 		this.applications = new HashMap<String, Collection<Application>>();
+
+		if (s.contains(ANYCAST_GROUPS_S)) {
+			this.anycastGroups = s.getCsvSetting(ANYCAST_GROUPS_S);
+		}
 
 		if (s.contains(B_SIZE_S)) {
 			this.bufferSize = s.getLong(B_SIZE_S);
@@ -173,6 +186,7 @@ public abstract class MessageRouter {
 	 */
 	protected MessageRouter(MessageRouter r) {
 		this.bufferSize = r.bufferSize;
+		this.anycastGroups = r.anycastGroups;
 		this.msgTtl = r.msgTtl;
 		this.sendQueueMode = r.sendQueueMode;
 
@@ -414,7 +428,27 @@ public abstract class MessageRouter {
 	 * @return True if this host is the final recipient of the message
 	 */
 	protected boolean isFinalRecipient(Message m) {
-		return m.getTo() == this.host;
+		return isFinalRecipient(m, this.host);
+	}
+
+	/**
+	 * Returns true if a host is a final recipient of the message: it is the
+	 * destination of the message or it is in the same anycast group.
+	 * @param m The message to check
+	 * @param host The host to check
+	 * @return True if the host is a final recipient of the message
+	 */
+	protected boolean isFinalRecipient(Message m, DTNHost host) {
+		if (m.getTo() == host) {
+			return true;
+		}
+		for (String group : this.anycastGroups) {
+			if (group.equals(host.getGroupId()) &&
+					group.equals(m.getTo().getGroupId())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
