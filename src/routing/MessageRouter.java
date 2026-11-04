@@ -20,6 +20,7 @@ import core.Settings;
 import core.SettingsError;
 import core.SimClock;
 import core.SimError;
+import core.SimScenario;
 import routing.util.RoutingInfo;
 import util.Tuple;
 
@@ -374,6 +375,7 @@ public abstract class MessageRouter {
 	public Message messageTransferred(String id, DTNHost from) {
 		Message incoming = removeFromIncomingBuffer(id, from);
 		boolean isFinalRecipient;
+		boolean isNewForHost; // host had not received the msg as final recipient
 		boolean isFirstDelivery; // is this first delivered instance of the msg
 
 
@@ -397,14 +399,14 @@ public abstract class MessageRouter {
 		// If the application re-targets the message (changes 'to')
 		// then the message is not considered as 'delivered' to this host.
 		isFinalRecipient = isFinalRecipient(aMessage);
-		isFirstDelivery = isFinalRecipient &&
-		!isDeliveredMessage(aMessage);
+		isNewForHost = isFinalRecipient && !isDeliveredMessage(aMessage);
+		isFirstDelivery = isNewForHost && !isDeliveredToAnycastGroup(aMessage);
 
 		if (!isFinalRecipient && outgoing!=null) {
 			// not the final recipient and app doesn't want to drop the message
 			// -> put to buffer
 			addToMessages(aMessage, false);
-		} else if (isFirstDelivery) {
+		} else if (isNewForHost) {
 			this.deliveredMessages.put(id, aMessage);
 		} else if (outgoing == null) {
 			// Blacklist messages that an app wants to drop.
@@ -445,6 +447,25 @@ public abstract class MessageRouter {
 		for (String group : this.anycastGroups) {
 			if (group.equals(host.getGroupId()) &&
 					group.equals(m.getTo().getGroupId())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Returns true if another host of the anycast group of the message has
+	 * already received it, so that each message is delivered only once.
+	 * @param m The message to check
+	 * @return True if the message was delivered to another final recipient
+	 */
+	private boolean isDeliveredToAnycastGroup(Message m) {
+		if (this.anycastGroups.length == 0) {
+			return false;
+		}
+		for (DTNHost other : SimScenario.getInstance().getHosts()) {
+			if (other != this.host && isFinalRecipient(m, other) &&
+					other.getRouter().isDeliveredMessage(m)) {
 				return true;
 			}
 		}
