@@ -30,8 +30,9 @@ import core.SimClock;
  */
 public abstract class ActiveRouter extends MessageRouter {
 	/** Delete delivered messages -setting id ({@value}). Boolean valued.
-	 * If set to true and final recipient of a message rejects it because it
-	 * already has it, the message is deleted from buffer. Default=false. */
+	 * If set to true, a message is deleted from buffer when its transfer to a
+	 * final recipient is done or a final recipient rejects it because it
+	 * already has it. Default=false. */
 	public static final String DELETE_DELIVERED_S = "deleteDelivered";
 	/** should messages that final recipient marks as delivered be deleted
 	 * from message buffer */
@@ -176,6 +177,10 @@ public abstract class ActiveRouter extends MessageRouter {
 	 */
 	protected int startTransfer(Message m, Connection con) {
 		int retVal;
+
+		if (!hasMessage(m.getId())) {
+			return DENIED_OLD; // deleted when it was offered to another node
+		}
 
 		if (!con.isReadyForTransfer()) {
 			return TRY_LATER_BUSY;
@@ -591,6 +596,7 @@ public abstract class ActiveRouter extends MessageRouter {
 			if (con.isMessageTransferred()) {
 				if (con.getMessage() != null) {
 					transferDone(con);
+					deleteIfDelivered(con);
 					con.finalizeTransfer();
 				} /* else: some other entity aborted transfer */
 				removeCurrent = true;
@@ -646,6 +652,20 @@ public abstract class ActiveRouter extends MessageRouter {
 	 * @param con The connection whose transfer was finalized
 	 */
 	protected void transferDone(Connection con) { }
+
+	/**
+	 * Deletes the sender's copy of a message whose transfer is done if the
+	 * other node is a final recipient of it and delivered messages must be
+	 * deleted.
+	 * @param con The connection whose transfer is done
+	 */
+	private void deleteIfDelivered(Connection con) {
+		Message m = con.getMessage();
+		if (deleteDelivered && hasMessage(m.getId()) &&
+				isFinalRecipient(m, con.getOtherNode(getHost()))) {
+			this.deleteMessage(m.getId(), false);
+		}
+	}
 
 	@Override
 	public RoutingInfo getRoutingInfo() {
