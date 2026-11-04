@@ -1,0 +1,50 @@
+#
+# Phase 2 reference scenario (baseline), on top of default_settings.txt: there
+# is no cooperation, each satellite only downloads its own data to the ground
+# stations.
+# Run: one.bat -b 1 example_settings/fase2_baseline.txt
+#
+# Buffer size and message load are PROVISIONAL values, to be replaced by the
+# real ones of each Sentinel satellite.
+#
+
+Scenario.name = fase2_baseline
+# The positions file covers 18000 s (5 h). After that the nodes stop moving
+Scenario.endTime = 18000
+
+## Routers
+# Satellites only send messages to their final recipient
+Group.router = DirectDeliveryRouter
+# Messages can be delivered to any ground station
+Group.anycastIdentifiers = station
+# A satellite deletes a message when it is delivered, which frees its memory
+Group.deleteDelivered = true
+# A satellite with a full memory stops acquiring: new data are lost
+Group.rejectWhenFull = true
+# Data do not expire
+Group.msgTtl = -1
+# Memory of each satellite (bytes). Provisional
+Group.bufferSize = 300G
+
+## Satellites: only the satellite-ground interface (no inter-satellite links)
+Group2.nrofInterfaces = 1
+
+## Data acquired by the satellites, from an external events file created with
+## generateAnycastMessages.py. Source addresses 6-14 (one per satellite),
+## destination address 0 (a station, any of them because of anycast), one
+## message of 500 MB to 1 GB every 100 to 140 s (around 110 GB per satellite in
+## 5 h). Provisional
+Events.nrof = 1
+Events1.filePath = ee/fase2_baseline.txt
+Events1.nrofPreload = 500
+
+## Reports
+Report.nrofReports = 3
+Report.report1 = MessageStatsReport
+Report.report2 = DeliveredMessagesReport
+Report.report3 = NodeStorageReport
+# Seconds between samples of the buffers and occupancy (%) that means congestion
+NodeStorageReport.occupancyInterval = 60
+NodeStorageReport.congestionOccupancy = 95
+# Write the occupancy of each satellite along the time, for the plots
+NodeStorageReport.occupancySeries = true
