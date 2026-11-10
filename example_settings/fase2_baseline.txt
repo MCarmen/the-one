@@ -15,8 +15,9 @@ Scenario.endTime = 18000
 ## Routers
 # Satellites only send messages to their final recipient
 Group.router = DirectDeliveryRouter
-# Messages can be delivered to any ground station
-Group.anycastIdentifiers = station
+# Messages can be delivered to any ground station (global setting, the same
+# for all groups)
+Anycast.groups = station
 # A satellite deletes a message when it is delivered, which frees its memory
 Group.deleteDelivered = true
 # A satellite with a full memory stops acquiring: new data are lost

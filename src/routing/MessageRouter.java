@@ -35,12 +35,20 @@ public abstract class MessageRouter {
 	 * an integer.
 	 */
 	public static final String MSG_TTL_S = "msgTtl";
+	/** Namespace of the anycast settings ({@value}). They are global: the
+	 * same for all the groups, so that all routers agree on who is a final
+	 * recipient of a message. */
+	public static final String ANYCAST_NS = "Anycast";
 	/**
-	 * Anycast groups -setting id ({@value}). Comma separated group IDs. A
-	 * message addressed to a host of one of these groups can be delivered to
-	 * any host of that group. Default = no anycast groups.
+	 * Anycast groups -setting id ({@value}), in the {@link #ANYCAST_NS}
+	 * namespace. Comma separated group IDs. A message addressed to a host of
+	 * one of these groups can be delivered to any host of that group.
+	 * Default = no anycast groups.
 	 */
-	public static final String ANYCAST_GROUPS_S = "anycastIdentifiers";
+	public static final String ANYCAST_GROUPS_S = "groups";
+	/** Old per group anycast setting id ({@value}). It is not used any more:
+	 * a SettingsError is thrown if it is set. */
+	public static final String OLD_ANYCAST_GROUPS_S = "anycastIdentifiers";
 	/**
 	 * Message/fragment sending queue type -setting id ({@value}).
 	 * This setting affects the order the messages and fragments are sent if the
@@ -126,8 +134,15 @@ public abstract class MessageRouter {
 		this.anycastGroups = new String[0];
 		this.applications = new HashMap<String, Collection<Application>>();
 
-		if (s.contains(ANYCAST_GROUPS_S)) {
-			this.anycastGroups = s.getCsvSetting(ANYCAST_GROUPS_S);
+		if (s.contains(OLD_ANYCAST_GROUPS_S)) {
+			throw new SettingsError("Setting " + OLD_ANYCAST_GROUPS_S +
+					" is not used any more, use the global setting " +
+					ANYCAST_NS + "." + ANYCAST_GROUPS_S);
+		}
+		Settings anycastSettings = new Settings(ANYCAST_NS);
+		if (anycastSettings.contains(ANYCAST_GROUPS_S)) {
+			this.anycastGroups = anycastSettings.getCsvSetting(
+					ANYCAST_GROUPS_S);
 		}
 
 		if (s.contains(B_SIZE_S)) {
