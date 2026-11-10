@@ -24,7 +24,7 @@ if not exist "%JAVAC%" (
 
 IF NOT EXIST "%targetdir%" mkdir %targetdir%
 
-"%JAVAC%" -sourcepath src -d %targetdir% -cp lib/ECLA.jar;lib/DTNConsoleConnection.jar src/core/*.java src/movement/*.java src/report/*.java src/routing/*.java src/routing/anycast/*.java src/gui/*.java src/input/*.java src/applications/*.java src/interfaces/*.java
+"%JAVAC%" -sourcepath src -d %targetdir% -cp lib/ECLA.jar;lib/DTNConsoleConnection.jar src/core/*.java src/movement/*.java src/report/*.java src/routing/*.java src/gui/*.java src/input/*.java src/applications/*.java src/interfaces/*.java
 if errorlevel 1 exit /b %errorlevel%
 
 
