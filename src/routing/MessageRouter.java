@@ -20,7 +20,6 @@ import core.Settings;
 import core.SettingsError;
 import core.SimClock;
 import core.SimError;
-import core.SimScenario;
 import routing.util.RoutingInfo;
 import util.Tuple;
 
@@ -35,20 +34,8 @@ public abstract class MessageRouter {
 	 * an integer.
 	 */
 	public static final String MSG_TTL_S = "msgTtl";
-	/** Namespace of the anycast settings ({@value}). They are global: the
-	 * same for all the groups, so that all routers agree on who is a final
-	 * recipient of a message. */
-	public static final String ANYCAST_NS = "Anycast";
-	/**
-	 * Anycast groups -setting id ({@value}), in the {@link #ANYCAST_NS}
-	 * namespace. Comma separated group IDs. A message addressed to a host of
-	 * one of these groups can be delivered to any host of that group.
-	 * Default = no anycast groups.
-	 */
-	public static final String ANYCAST_GROUPS_S = "groups";
-	/** Old per group anycast setting id ({@value}). It is not used any more:
-	 * a SettingsError is thrown if it is set. */
-	public static final String OLD_ANYCAST_GROUPS_S = "anycastIdentifiers";
+	/** Anycast groups identifiers -setting id ({@value}). Array of strings.*/
+	public static final String ANYCAST_ID_S = "anycastIdentifiers";
 	/**
 	 * Message/fragment sending queue type -setting id ({@value}).
 	 * This setting affects the order the messages and fragments are sent if the
@@ -112,8 +99,8 @@ public abstract class MessageRouter {
 	private DTNHost host;
 	/** size of the buffer */
 	private long bufferSize;
-	/** IDs of the anycast groups */
-	private String[] anycastGroups;
+	/** Strings for identifying the Anycast groups (none if not set) */
+	private String[] anycastIDs = new String[0];
 	/** TTL for all messages */
 	protected int msgTtl;
 	/** Queue mode for sending messages */
@@ -131,18 +118,10 @@ public abstract class MessageRouter {
 	public MessageRouter(Settings s) {
 		this.bufferSize = Integer.MAX_VALUE; // defaults to rather large buffer
 		this.msgTtl = Message.INFINITE_TTL;
-		this.anycastGroups = new String[0];
 		this.applications = new HashMap<String, Collection<Application>>();
 
-		if (s.contains(OLD_ANYCAST_GROUPS_S)) {
-			throw new SettingsError("Setting " + OLD_ANYCAST_GROUPS_S +
-					" is not used any more, use the global setting " +
-					ANYCAST_NS + "." + ANYCAST_GROUPS_S);
-		}
-		Settings anycastSettings = new Settings(ANYCAST_NS);
-		if (anycastSettings.contains(ANYCAST_GROUPS_S)) {
-			this.anycastGroups = anycastSettings.getCsvSetting(
-					ANYCAST_GROUPS_S);
+		if (s.contains(ANYCAST_ID_S)) {
+			this.anycastIDs = s.getCsvSetting(ANYCAST_ID_S);
 		}
 
 		if (s.contains(B_SIZE_S)) {
@@ -202,7 +181,7 @@ public abstract class MessageRouter {
 	 */
 	protected MessageRouter(MessageRouter r) {
 		this.bufferSize = r.bufferSize;
-		this.anycastGroups = r.anycastGroups;
+		this.anycastIDs = r.anycastIDs;
 		this.msgTtl = r.msgTtl;
 		this.sendQueueMode = r.sendQueueMode;
 
@@ -390,7 +369,6 @@ public abstract class MessageRouter {
 	public Message messageTransferred(String id, DTNHost from) {
 		Message incoming = removeFromIncomingBuffer(id, from);
 		boolean isFinalRecipient;
-		boolean isNewForHost; // host had not received the msg as final recipient
 		boolean isFirstDelivery; // is this first delivered instance of the msg
 
 
@@ -414,14 +392,14 @@ public abstract class MessageRouter {
 		// If the application re-targets the message (changes 'to')
 		// then the message is not considered as 'delivered' to this host.
 		isFinalRecipient = isFinalRecipient(aMessage);
-		isNewForHost = isFinalRecipient && !isDeliveredMessage(aMessage);
-		isFirstDelivery = isNewForHost && !isDeliveredToAnycastGroup(aMessage);
+		isFirstDelivery = isFinalRecipient &&
+		!isDeliveredMessage(aMessage);
 
 		if (!isFinalRecipient && outgoing!=null) {
 			// not the final recipient and app doesn't want to drop the message
 			// -> put to buffer
 			addToMessages(aMessage, false);
-		} else if (isNewForHost) {
+		} else if (isFirstDelivery) {
 			this.deliveredMessages.put(id, aMessage);
 		} else if (outgoing == null) {
 			// Blacklist messages that an app wants to drop.
@@ -445,46 +423,37 @@ public abstract class MessageRouter {
 	 * @return True if this host is the final recipient of the message
 	 */
 	protected boolean isFinalRecipient(Message m) {
-		return isFinalRecipient(m, this.host);
+		return m.getTo() == this.host ||
+				this.anycastCompare(m.getTo(), getHost());
 	}
 
 	/**
-	 * Returns true if a host is a final recipient of the message: it is the
-	 * destination of the message or it is in the same anycast group.
-	 * @param m The message to check
-	 * @param host The host to check
-	 * @return True if the host is a final recipient of the message
+	 * Checks if the node is part of an Anycast group (based on its groupID)
+	 * @param node The node to evaluate
+	 * @return True if the host belongs to some Anycast group. False otherwise.
 	 */
-	protected boolean isFinalRecipient(Message m, DTNHost host) {
-		if (m.getTo() == host) {
-			return true;
-		}
-		for (String group : this.anycastGroups) {
-			if (group.equals(host.getGroupId()) &&
-					group.equals(m.getTo().getGroupId())) {
-				return true;
+	private boolean isAnycastNode(DTNHost node) {
+		boolean isAnycast = false;
+		String groupID = node.getGroupId();
+		for (String identifier : anycastIDs) {
+			if (identifier.equals(groupID)) {
+				isAnycast = true;
+				break;
 			}
 		}
-		return false;
+		return isAnycast;
 	}
 
 	/**
-	 * Returns true if another host of the anycast group of the message has
-	 * already received it, so that each message is delivered only once.
-	 * @param m The message to check
-	 * @return True if the message was delivered to another final recipient
+	 * Returns <code>true</code> if the nodes are part of the same Anycast group
+	 * (their name, excluding the network address, is the same).
+	 * @param node1 The first node of the comparison
+	 * @param node2 The second node of the comparison
+	 * @return True if the nodes are part of the same Anycast group (they start with the same prefix), false otherwise.
 	 */
-	private boolean isDeliveredToAnycastGroup(Message m) {
-		if (this.anycastGroups.length == 0) {
-			return false;
-		}
-		for (DTNHost other : SimScenario.getInstance().getHosts()) {
-			if (other != this.host && isFinalRecipient(m, other) &&
-					other.getRouter().isDeliveredMessage(m)) {
-				return true;
-			}
-		}
-		return false;
+	protected boolean anycastCompare(DTNHost node1, DTNHost node2) {
+		return (this.isAnycastNode(node1) && this.isAnycastNode(node2) &&
+				node1.getGroupId().equals(node2.getGroupId()));
 	}
 
 	/**

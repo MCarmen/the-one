@@ -122,7 +122,7 @@ public abstract class ActiveRouter extends MessageRouter {
 		ArrayList<Message> temp =
 			new ArrayList<Message>(this.getMessageCollection());
 		for (Message m : temp) {
-			if (isFinalRecipient(m, other)) {
+			if (other == m.getTo() || anycastCompare(other, m.getTo())) {
 				if (startTransfer(m, con) == RCV_OK) {
 					return true;
 				}
@@ -163,7 +163,8 @@ public abstract class ActiveRouter extends MessageRouter {
 		 *  to zero.
 		 */
 		// check if msg was for this host and a response was requested
-		if (isFinalRecipient(m) && m.getResponseSize() > 0) {
+		if ((m.getTo() == getHost() || anycastCompare(m.getTo(), getHost())) &&
+				m.getResponseSize() > 0) {
 			// generate a response message
 			Message res = new Message(this.getHost(),m.getFrom(),
 					RESPONSE_PREFIX+m.getId(), m.getResponseSize());
@@ -211,7 +212,8 @@ public abstract class ActiveRouter extends MessageRouter {
 			addToSendingConnections(con);
 		}
 		else if (deleteDelivered && retVal == DENIED_OLD &&
-				isFinalRecipient(m, con.getOtherNode(this.getHost()))) {
+				(m.getTo() == con.getOtherNode(this.getHost()) ||
+				anycastCompare(m.getTo(), con.getOtherNode(this.getHost())))) {
 			/* final recipient has already received the msg -> delete it */
 			this.deleteMessage(m.getId(), false);
 		}
@@ -257,7 +259,8 @@ public abstract class ActiveRouter extends MessageRouter {
 			return DENIED_OLD; // already seen this message -> reject it
 		}
 
-		if (m.getTtl() <= 0 && !isFinalRecipient(m)) {
+		if (m.getTtl() <= 0 && (m.getTo() != getHost() &&
+				!anycastCompare(m.getTo(), getHost()))) {
 			/* TTL has expired and this host is not the final recipient */
 			return DENIED_TTL;
 		}
@@ -382,7 +385,7 @@ public abstract class ActiveRouter extends MessageRouter {
 		for (Message m : getMessageCollection()) {
 			for (Connection con : getConnections()) {
 				DTNHost to = con.getOtherNode(getHost());
-				if (isFinalRecipient(m, to)) {
+				if (m.getTo() == to || anycastCompare(m.getTo(), to)) {
 					forTuples.add(new Tuple<Message, Connection>(m,con));
 				}
 			}
@@ -680,8 +683,9 @@ public abstract class ActiveRouter extends MessageRouter {
 	 */
 	private void deleteIfDelivered(Connection con) {
 		Message m = con.getMessage();
+		DTNHost other = con.getOtherNode(getHost());
 		if (deleteDelivered && hasMessage(m.getId()) &&
-				isFinalRecipient(m, con.getOtherNode(getHost()))) {
+				(m.getTo() == other || anycastCompare(m.getTo(), other))) {
 			this.deleteMessage(m.getId(), false);
 		}
 	}
