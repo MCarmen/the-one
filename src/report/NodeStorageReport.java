@@ -3,8 +3,10 @@
  */
 package report;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import core.DTNHost;
@@ -20,6 +22,10 @@ import core.UpdateListener;
  * dropped by its source node at the moment it is created (see the setting
  * {@link routing.ActiveRouter#REJECT_WHEN_FULL_S}). Pending data are the data
  * generated that were neither lost nor delivered. Sizes are in MB.
+ * A message is delivered only once: when copies of it reach several final
+ * recipients (e.g. several nodes of an anycast group), only the first one
+ * counts, and the others are reported as repeated deliveries in the last
+ * line ("total") of the report.
  */
 public class NodeStorageReport extends Report
 		implements MessageListener, UpdateListener {
@@ -44,6 +50,10 @@ public class NodeStorageReport extends Report
 	private boolean occupancySeries;
 	private double lastSample;
 	private Map<DTNHost, NodeStats> stats;
+	/** IDs of the messages already delivered to some final recipient */
+	private Set<String> deliveredIds;
+	/** Copies that reached another final recipient after the first one */
+	private int repeatedDeliveries;
 
 	/**
 	 * Constructor.
@@ -62,6 +72,8 @@ public class NodeStorageReport extends Report
 		this.occupancySeries = s.getBoolean(OCCUPANCY_SERIES_S, false);
 		this.lastSample = Double.NEGATIVE_INFINITY;
 		this.stats = new TreeMap<DTNHost, NodeStats>();
+		this.deliveredIds = new HashSet<String>();
+		this.repeatedDeliveries = 0;
 
 		if (this.occupancySeries) {
 			write("# time node occupancy");
@@ -106,6 +118,11 @@ public class NodeStorageReport extends Report
 		if (!firstDelivery || isWarmupID(m.getId())) {
 			return;
 		}
+		if (!this.deliveredIds.add(m.getId())) {
+			/* a copy already reached another final recipient */
+			this.repeatedDeliveries++;
+			return;
+		}
 
 		NodeStats s = getStats(m.getFrom());
 		double latency = getSimTime() - m.getCreationTime();
@@ -148,12 +165,29 @@ public class NodeStorageReport extends Report
 				"max_latency_s avg_occupancy_% max_occupancy_% " +
 				"congested_s congested_%");
 
+		int generated = 0, lost = 0, delivered = 0;
+		long generatedBytes = 0, lostBytes = 0, deliveredBytes = 0;
 		for (Map.Entry<DTNHost, NodeStats> e : this.stats.entrySet()) {
 			NodeStats s = e.getValue();
 			if (s.generated > 0) {
 				write(e.getKey() + " " + s.toLine());
+				generated += s.generated;
+				lost += s.lost;
+				delivered += s.delivered;
+				generatedBytes += s.generatedBytes;
+				lostBytes += s.lostBytes;
+				deliveredBytes += s.deliveredBytes;
 			}
 		}
+
+		write("# total generated_msgs generated_MB lost_msgs lost_MB " +
+				"delivered_msgs delivered_MB delivered_% repeated_deliveries");
+		write("total " + generated + " " +
+				format(generatedBytes / BYTES_IN_MB) + " " + lost + " " +
+				format(lostBytes / BYTES_IN_MB) + " " + delivered + " " +
+				format(deliveredBytes / BYTES_IN_MB) + " " +
+				format(generated > 0 ? 100.0 * delivered / generated : 0) +
+				" " + this.repeatedDeliveries);
 		super.done();
 	}
 
