@@ -23,6 +23,8 @@ Group.deleteDelivered = true
 Group.rejectWhenFull = true
 # Data do not expire
 Group.msgTtl = -1
+# A satellite sends its oldest data first (the ONE default is a random order)
+Group.sendQueue = FIFO
 # Memory of each satellite (bytes). Provisional
 Group.bufferSize = 300G
 
@@ -30,10 +32,12 @@ Group.bufferSize = 300G
 Group2.nrofInterfaces = 1
 
 ## Data acquired by the satellites, from an external events file created with
-## generateAnycastMessages.py. Source addresses 6-14 (one per satellite),
+## generateAnycastMessages_v2.py. Source addresses 6-14 (one per satellite),
 ## destination address 0 (a station, any of them because of anycast), one
 ## message of 500 MB to 1 GB every 100 to 140 s (around 110 GB per satellite in
-## 5 h). Provisional
+## 5 h). Provisional. The file is created again, identical, with:
+## python generateAnycastMessages_v2.py -N 6,7,8,9,10,11,12,13,14 -T 00:05
+##        -I 100-140 -S 500-1000 -A 0 --seed 1 -O ee/fase2_baseline.txt
 Events.nrof = 1
 Events1.filePath = ee/fase2_baseline.txt
 Events1.nrofPreload = 500
