@@ -1,0 +1,16 @@
+#
+# Phase 2, use case "no congestion": on top of fase2_baseline.txt, the memory
+# of every satellite is large enough for its data, so no satellite gets
+# congested (all of them stay below 30 % of occupancy) and no data are lost.
+# Run: one.bat -b 1 example_settings/fase2_baseline.txt example_settings/fase2_sin_congestion.txt
+# Reports in reports/fase2_sin_congestion/
+#
+Scenario.name = fase2_sin_congestion
+Report.reportDir = reports/fase2_sin_congestion/
+# Memory of each satellite (bytes). Provisional
+Group.bufferSize = 300G
+## Load x1: one message of 500 MB to 1 GB every 100 to 140 s per satellite
+## (around 113 GB per satellite in 5 h). Created with:
+## python generateAnycastMessages_v2.py -N 6,7,8,9,10,11,12,13,14 -T 00:05
+##        -I 100-140 -S 500-1000 -A 0 --seed 1 -O ee/fase2_carga_x1.txt
+Events1.filePath = ee/fase2_carga_x1.txt

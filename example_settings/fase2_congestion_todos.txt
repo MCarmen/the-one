@@ -1,0 +1,16 @@
+#
+# Phase 2, use case "congestion in all the satellites": on top of
+# fase2_baseline.txt, the same data as in fase2_sin_congestion.txt but with a
+# small memory, so every satellite fills its memory between passes and loses
+# data (rejectWhenFull). With 15G all 9 satellites lose data and are congested
+# (occupancy >= 95 %) from 18 % to 67 % of the time; with 20G sentinel-1A
+# barely gets congested.
+# Run: one.bat -b 1 example_settings/fase2_baseline.txt example_settings/fase2_congestion_todos.txt
+# Reports in reports/fase2_congestion_todos/
+#
+Scenario.name = fase2_congestion_todos
+Report.reportDir = reports/fase2_congestion_todos/
+# Memory of each satellite (bytes). Provisional
+Group.bufferSize = 15G
+## Load x1, the same file as in fase2_sin_congestion.txt
+Events1.filePath = ee/fase2_carga_x1.txt
