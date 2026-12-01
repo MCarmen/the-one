@@ -11,6 +11,9 @@
 # Reports in reports/fase2_congestion_algunos/ (one scenario per combination)
 #
 Scenario.name = fase2_congestion_5P
+# Name of the use case, for the scenario name of the overlays that go on top
+# of this one (e.g. fase2_isl_epidemic.txt)
+Fase2.caso = congestion_5P
 Report.reportDir = reports/fase2_congestion_algunos/
 # Memory of each satellite (bytes). Provisional
 Group.bufferSize = 50G
