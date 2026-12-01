@@ -1,0 +1,24 @@
+#
+# Phase 2, use case "congestion in some satellites", combination "5P_x3": on
+# top of fase2_baseline.txt, sentinel-5P (address 13, the satellite with the least
+# contact time) acquires three times as much data as the others (load x3,
+# one message every 33 to 47 s).
+# The memory (50G) is the same in all the combinations of this use case.
+# Result: sentinel-5P loses 325 messages and is congested 74 % of the time.
+# It delivers the same (99 messages) as with load x1 or x2: what limits it is
+# its contact time. The others stay below 78 % of occupancy.
+# Run: one.bat -b 1 example_settings/fase2_baseline.txt example_settings/fase2_congestion_5P_x3.txt
+# Reports in reports/fase2_congestion_algunos/ (one scenario per combination)
+#
+Scenario.name = fase2_congestion_5P_x3
+Report.reportDir = reports/fase2_congestion_algunos/
+# Memory of each satellite (bytes). Provisional
+Group.bufferSize = 50G
+## Unequal load: one message of 500 MB to 1 GB every 100 to 140 s per
+## satellite (load x1), except the ones in -L. Each satellite has its own
+## random generator, so the others have the same data as in
+## ee/fase2_carga_x1.txt. Created with:
+## python generateAnycastMessages_v2.py -N 6,7,8,9,10,11,12,13,14 -T 00:05
+##        -I 100-140 -S 500-1000 -L 13:33-47:500-1000 -A 0 --seed 1
+##        --per-node-rng -O ee/fase2_carga_desigual_5P_x3.txt
+Events1.filePath = ee/fase2_carga_desigual_5P_x3.txt
