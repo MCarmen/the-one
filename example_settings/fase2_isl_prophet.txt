@@ -1,0 +1,20 @@
+#
+# Phase 2, satellites as an opportunistic network: on top of a use case
+# (fase2_baseline.txt + fase2_<use case>.txt), the satellites also use the
+# inter-satellite links (islInterface) and PRoPHET routing: a node gives a
+# message to a neighbour with a higher delivery predictability for the
+# destination. Delivery is still anycast (any ground station), but PRoPHET
+# still computes the predictability for the host of m.getTo() (address 0,
+# one station), not for the anycast group. Memory, data and the rest as in
+# the use case.
+# Run: one.bat -b 1 example_settings/fase2_baseline.txt
+#        example_settings/fase2_<use case>.txt example_settings/fase2_isl_prophet.txt
+# Reports in reports/fase2_isl/, scenario fase2_isl-<use case>-prophet
+#
+Scenario.name = fase2_isl-%%Fase2.caso%%-prophet
+Report.reportDir = reports/fase2_isl/
+Group.router = ProphetRouter
+# Seconds of one aging time unit (provisional, as in prophet_settings.txt)
+ProphetRouter.secondsInTimeUnit = 30
+## Satellites: satellite-ground and inter-satellite interfaces
+Group2.nrofInterfaces = 2
